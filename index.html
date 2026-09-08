@@ -169,5 +169,37 @@ root.innerHTML=groups.map((g,i)=>{const rows=filtered.filter(x=>x.category===g).
 renderResults=id=>isMobile()?mobileRenderResults(id):desktopRenderResults(id);
 })();
 </script>
+<script>
+// Acordió únic per temàtiques en mòbil i escriptori.
+const accordionOpen={omc:null,animals:null,circulacio:null};
+function toggleAccordionGroup(id,category){
+ accordionOpen[id]=accordionOpen[id]===category?null:category;
+ renderResults(id);
+}
+function accordionCard(id,x,n,cfg){
+ const d=`detail-${id}-a-${n}`;
+ if(x.code)return `<div class="infraction"><div class="infraction-head" onclick="toggleDetail('${d}')"><div class="code">${escapeHTML(x.code)}</div><div class="statement">${escapeHTML(x.text)}</div><div class="meta"><span class="badge money">${Number(x.min).toLocaleString('ca-ES')} €</span>${x.points?`<span class="badge points"><strong>−${x.points} PUNTS</strong></span>`:''}</div></div><div class="detail" id="${d}"><strong>Referència</strong><p>${escapeHTML(x.norm)} · Art. ${escapeHTML(x.article)}</p></div></div>`;
+ return `<div class="infraction"><div class="infraction-head" onclick="toggleDetail('${d}')"><div class="art">Art. ${escapeHTML(x.article)}</div><div class="statement">${escapeHTML(x.text)}</div><div class="meta"><span class="badge ${severityClass(x.severity)}">${x.severity}</span><span class="badge money">mín. ${Number(x.min).toLocaleString('ca-ES',{minimumFractionDigits:Number(x.min)%1?2:0,maximumFractionDigits:2})} €</span></div></div><div class="detail" id="${d}"><strong>Significat pràctic i elements a comprovar</strong><p>${escapeHTML(x.guidance)}</p>${x.regime?`<div class="legal-source">Règim aplicable: ${escapeHTML(x.regime)}</div>`:''}<div class="legal-box"><strong>Text literal que tipifica la conducta</strong><blockquote>«${escapeHTML(x.legal)}»</blockquote><div class="legal-source">${escapeHTML(x.legalSource)}</div>${x.legalContext?`<div class="legal-caveat">${escapeHTML(x.legalContext)}</div>`:''}${x.legalCaveat?`<div class="legal-caveat">${escapeHTML(x.legalCaveat)}</div>`:''}</div><div class="legal-note">Ajuda de consulta operativa. Verifica sempre el text oficial vigent.${cfg.official?` <a href="${cfg.official}" target="_blank" rel="noopener">Consultar la font oficial</a>.`:''}</div></div></div>`;
+}
+function accordionRenderResults(id){
+ const cfg=CONFIG[id],selected=selectedCategories[id],q=normalize(document.getElementById(cfg.search).value.trim());
+ const filtered=cfg.data.filter(x=>{const hay=normalize(`${x.code||''} ${x.article} ${x.text} ${x.severity||''} ${x.min} ${x.points||0} ${x.category} ${x.keywords||''}`);return(selected.size===0||selected.has(x.category))&&(!q||hay.includes(q))});
+ document.getElementById(cfg.count).textContent=`${filtered.length} infraccions`;
+ const root=document.getElementById(cfg.results);
+ if(!filtered.length){root.innerHTML='<div class="empty">No s’han trobat infraccions amb aquests criteris.</div>';return}
+ const groups=[...new Set(filtered.map(x=>x.category))].sort((a,b)=>a.localeCompare(b,'ca'));
+ if(accordionOpen[id]&&!groups.includes(accordionOpen[id]))accordionOpen[id]=null;
+ let n=0;
+ root.innerHTML=groups.map((g,i)=>{
+  const rows=filtered.filter(x=>x.category===g).sort((a,b)=>a.code?Number(a.code)-Number(b.code):String(a.article).localeCompare(String(b.article),'ca',{numeric:true}));
+  const open=accordionOpen[id]===g,key=`${id}-group-${i}`;
+  return `<div class="group"><button class="group-toggle ${open?'active':''}" aria-expanded="${open}" aria-controls="${key}" onclick="toggleAccordionGroup('${id}',decodeURIComponent('${encodeURIComponent(g)}'))"><span class="group-name">${escapeHTML(g)}</span><span class="group-info"><span>${rows.length} infraccions</span><span class="chevron">▼</span></span></button><div class="group-content" id="${key}" ${open?'':'hidden'}>${rows.map(x=>accordionCard(id,x,n++,cfg)).join('')}</div></div>`;
+ }).join('');
+}
+renderResults=accordionRenderResults;
+toggleCategory=(id,c)=>{const s=selectedCategories[id];if(s.has(c)){s.clear();accordionOpen[id]=null}else{s.clear();s.add(c);accordionOpen[id]=c}drawFilters(id);renderResults(id)};
+clearCategories=id=>{selectedCategories[id].clear();accordionOpen[id]=null;drawFilters(id);renderResults(id)};
+Object.keys(CONFIG).forEach(id=>document.getElementById(CONFIG[id].search).addEventListener('input',()=>{accordionOpen[id]=null;renderResults(id)}));
+</script>
 </body>
 </html>
