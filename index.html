@@ -21,6 +21,7 @@ header{background:#172554;color:white;padding:24px 18px;text-align:center} heade
 .group-toggle:hover{border-color:#172554}.group-toggle.active{background:#eef2ff;border-color:#172554}
 .group-name{font-size:18px;font-weight:800}.group-info{display:flex;align-items:center;gap:10px;color:#667085;font-size:13px;white-space:nowrap}.chevron{font-size:16px;transition:transform .2s}.group-toggle.active .chevron{transform:rotate(180deg)}
 .group-content{margin-top:9px}
+.topic{margin:9px 0 9px 14px}.topic-toggle{width:100%;border:1px solid #dfe4ea;background:#f8fafc;border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#25324a;text-align:left}.topic-toggle:hover{border-color:#64748b}.topic-toggle.active{background:#eef2ff;border-color:#64748b}.topic-name{font-size:15px;font-weight:800}.topic-content{margin-top:7px}.topic-count{font-size:12px;color:#667085;white-space:nowrap}
 .infraction{background:#fff;border:1px solid #e0e4ea;border-radius:12px;margin:9px 0;overflow:hidden}
 .infraction-head{padding:14px;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}
 .art{font-weight:800;color:#172554;white-space:nowrap} .statement{line-height:1.42;font-weight:600}
@@ -188,9 +189,65 @@ renderResults=id=>isMobile()?mobileRenderResults(id):desktopRenderResults(id);
 <script>
 // Acordió únic per temàtiques en mòbil i escriptori.
 const accordionOpen={omc:null,animals:null,circulacio:null,sct:null};
+const sctTopicOpen={};
 function toggleAccordionGroup(id,category){
  accordionOpen[id]=accordionOpen[id]===category?null:category;
  renderResults(id);
+}
+function toggleSctTopic(law,topic){
+ sctTopicOpen[law]=sctTopicOpen[law]===topic?null:topic;
+ renderResults('sct');
+}
+function articleNumber(article){const match=String(article).match(/\d+(?:\.\d+)?/);return match?Number(match[0]):0}
+function sctTopic(x){
+ const a=articleNumber(x.article),s=normalize(x.subsection);
+ if(x.law==='TRLSV'){
+  if(a===14)return 'Alcohol, drogues i proves';
+  if(a===76||a===77)return 'Infraccions greus i molt greus de circulació';
+  if(a===75)return 'Peatges i obligacions administratives';
+  return 'Normes generals, medi ambient i radars';
+ }
+ if(x.law==='RGC'){
+  if(a<=5)return 'Normes generals, obstacles i contaminació';
+  if(a<=12)return 'Transport de persones, cicles i motocicletes';
+  if(a<=16)return 'Càrrega i transport de mercaderies';
+  if(a<=18)return 'Control, atenció i visibilitat del conductor';
+  if(a<=28)return 'Alcoholèmia i proves';
+  if(a<=44)return 'Sentit, carrils, vorals i ús de la via';
+  if(a<=55)return 'Velocitat, distàncies i competicions';
+  if(a<=70)return 'Prioritat de pas, interseccions i trams estrets';
+  if(a<=71)return 'Vehicles d’urgència i transports especials';
+  if(a<=81)return 'Incorporacions, girs i altres maniobres';
+  if(a<=89)return 'Avançaments';
+  if(a<=94)return 'Parada i estacionament';
+  if(a<=97)return 'Passos a nivell, ponts mòbils i túnels';
+  if(a<=113)return 'Enllumenat i advertències dels conductors';
+  if(a<=120)return 'Portes, motor, cinturó, casc i temps de conducció';
+  if(a<=125)return 'Vianants';
+  if(a<=128)return 'Animals a la via';
+  if(a<=130)return 'Accidents, emergències i immobilitzacions';
+  return 'Senyals, semàfors i marques viàries';
+ }
+ if(x.law==='RG Cond'){
+  if(a<=3)return 'Obtenció del permís i conductes constitutives de delicte';
+  if(a<=11)return 'Permisos comunitaris i autoritzacions especials';
+  if(a<=15)return 'Condicions, restriccions i vigència del permís';
+  return 'Pèrdua de vigència, nul·litat i suspensió';
+ }
+ if(x.law==='RGV'){
+  if(a<=1.2)return 'Autoritzacions de circulació';
+  if(a<=10.1)return 'Reformes, ITV i conjunts de vehicles';
+  if(a<=12.9)return 'Condicions tècniques, pneumàtics, tacògraf i miralls';
+  if(a<=18.1)return 'Enllumenat i senyalització del vehicle';
+  if(a<=19)return 'Eines, recanvis i accessoris';
+  if(a<=23.5)return 'Bicicletes, ciclomotors, VMP i tracció animal';
+  if(a<=44.2)return 'Matriculació, documentació i baixa de vehicles';
+  return 'Autoritzacions temporals i plaques de matrícula';
+ }
+ if(x.law==='Assegurança')return 'Assegurança obligatòria de responsabilitat civil';
+ if(s.includes('personal'))return 'Personal docent';
+ if(s.includes('material'))return 'Vehicles i elements materials';
+ return 'Documentació i fitxes de l’alumne';
 }
 function accordionCard(id,x,n,cfg){
  const d=`detail-${id}-a-${n}`;
@@ -204,6 +261,15 @@ function accordionCard(id,x,n,cfg){
 }
 function formatAnimalFineValue(value){return Number(value).toLocaleString('ca-ES',{minimumFractionDigits:Number(value)%1?2:0,maximumFractionDigits:2})}
 function formatAnimalFine(x){return x.max!==undefined?`${formatAnimalFineValue(x.min)} – ${formatAnimalFineValue(x.max)} €`:`mín. ${formatAnimalFineValue(x.min)} €`}
+function renderSctTopics(rows,law,nStart,cfg,q){
+ let n=nStart;
+ const topics=[...new Set(rows.map(sctTopic))];
+ const html=topics.map((topic,i)=>{
+  const topicRows=rows.filter(x=>sctTopic(x)===topic),open=Boolean(q)||sctTopicOpen[law]===topic,key=`sct-topic-${normalize(law+topic).replace(/[^a-z0-9]+/g,'-')}-${i}`;
+  return `<div class="topic"><button class="topic-toggle ${open?'active':''}" aria-expanded="${open}" aria-controls="${key}" onclick="toggleSctTopic(decodeURIComponent('${encodeURIComponent(law)}'),decodeURIComponent('${encodeURIComponent(topic)}'))"><span class="topic-name">${escapeHTML(topic)}</span><span class="topic-count">${topicRows.length} infraccions · ▼</span></button><div class="topic-content" id="${key}" ${open?'':'hidden'}>${topicRows.map(x=>accordionCard('sct',x,n++,cfg)).join('')}</div></div>`;
+ }).join('');
+ return {html,next:n};
+}
 function accordionRenderResults(id){
  const cfg=CONFIG[id],selected=selectedCategories[id],q=normalize(document.getElementById(cfg.search).value.trim());
  const filtered=cfg.data.filter(x=>{const hay=normalize(`${x.code||''} ${x.article} ${x.text} ${x.severity||''} ${x.min??''} ${x.max??''} ${x.amount??''} ${x.discount??''} ${x.points||0} ${x.category} ${x.subsection||''} ${x.keywords||''}`);return(selected.size===0||selected.has(x.category))&&(!q||hay.includes(q))});
@@ -215,8 +281,10 @@ function accordionRenderResults(id){
  let n=0;
  root.innerHTML=groups.map((g,i)=>{
   const rows=filtered.filter(x=>x.category===g).sort((a,b)=>a.code?Number(a.code)-Number(b.code):String(a.article).localeCompare(String(b.article),'ca',{numeric:true}));
-  const open=accordionOpen[id]===g,key=`${id}-group-${i}`;
-  return `<div class="group"><button class="group-toggle ${open?'active':''}" aria-expanded="${open}" aria-controls="${key}" onclick="toggleAccordionGroup('${id}',decodeURIComponent('${encodeURIComponent(g)}'))"><span class="group-name">${escapeHTML(g)}</span><span class="group-info"><span>${rows.length} infraccions</span><span class="chevron">▼</span></span></button><div class="group-content" id="${key}" ${open?'':'hidden'}>${rows.map(x=>accordionCard(id,x,n++,cfg)).join('')}</div></div>`;
+  const open=(id==='sct'&&q)||accordionOpen[id]===g,key=`${id}-group-${i}`;
+  let content;
+  if(id==='sct'){const rendered=renderSctTopics(rows,g,n,cfg,q);content=rendered.html;n=rendered.next}else content=rows.map(x=>accordionCard(id,x,n++,cfg)).join('');
+  return `<div class="group"><button class="group-toggle ${open?'active':''}" aria-expanded="${open}" aria-controls="${key}" onclick="toggleAccordionGroup('${id}',decodeURIComponent('${encodeURIComponent(g)}'))"><span class="group-name">${escapeHTML(g)}</span><span class="group-info"><span>${rows.length} infraccions</span><span class="chevron">▼</span></span></button><div class="group-content" id="${key}" ${open?'':'hidden'}>${content}</div></div>`;
  }).join('');
 }
 renderResults=accordionRenderResults;
